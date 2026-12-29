@@ -17,6 +17,7 @@ The page detects the item by itself. You get:
 - a Keep, Fine or Reroll label on every mod
 - a list of what you can still add, with the chance and the effect
 - numbered crafting steps with cost, odds and what to do if one misses
+- ways to reroll a bad mod or a low number: Forgemarks, Chaos Orbs, omens, essences and Divine Orbs, with the chance and cost of each
 - a ranked list of what is worth crafting for profit
 - currency prices, updated about once an hour
 

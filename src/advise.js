@@ -141,14 +141,64 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
       if(k>0){const ms=missing(v,g),w=[...new Set(ms.nice.flatMap(x=>x.f))],o=B.odds(v,B.open(v),MINL.exalt[1]);S.push({k:'fill',n:k,sides:B.open(v),want:w,p:sumO(o,0,w)+sumO(o,1,w),c:k*PRICE.exalt[1],act:{op:'exalt',g:1}});for(let j=0;j<k;j++){const y=nextSide(v,g);if(y){const m0=v.m.length;put(y.nice.length?y.nice:Object.keys(poolFam(v.b)).filter(f=>poolFam(v.b)[f][0].has(y.t)&&!v.m.some(m=>grp(m)==f)),y.t);if(v.m.length==m0)break}}}
       if(last){const y=nextSide(v,g);if(y)S.push(boneStep(v,y))}}
     /* swap a bad mod once the item is full */
-    if(it0.r==2&&bad.length&&!it0.cor){const full=!B.open(it0).length;S.push({k:'fix',bad,mv:full?best:null,full,act:full&&best?{op:best.op,g:best.g,om:best.om,ess:best.ess}:null,c:best?best.c:0,p:best?best.up:0})}
-    else if(it0.r==2&&!B.open(it0).length&&best)S.push({k:'fix',bad,mv:best,full:true,act:{op:best.op,g:best.g,om:best.om,ess:best.ess},c:best.c,p:best.up});
+    if(it0.r==2&&bad.length&&!it0.cor){const full=!B.open(it0).length;S.push({k:'fix',bad,mv:full?best:null,full,act:full&&best?{op:best.op,g:best.g,om:best.om,ess:best.ess,tg:best.tg}:null,c:best?best.c:0,p:best?best.up:0});
+      /* with open slots, the forgemark waits until the item is full */
+      if(!full&&grades(v).length){const tg=bad.map(m=>v.m.findIndex(x=>x.i==m.i)).filter(i=>i>=0&&canMark(v.m[i])),w=tg.length?bestMark(v,g,mode,tg):null,s=S[S.length-1];if(w){s.later=w;if(w.v>0)s.mv=w}}}
+    else if(it0.r==2&&!B.open(it0).length&&best)S.push({k:'fix',bad,mv:best,full:true,act:{op:best.op,g:best.g,om:best.om,ess:best.ess,tg:best.tg},c:best.c,p:best.up});
     return S}
   /* every useful mod that still fits, what it does for the price and how to get it */
   function addable(it,g){if(it.cor||it.hid)return[];const z={...cl(it),r:2},F=poolFam(z.b),l=B.lim(z),op=[0,1].filter(t=>l[t]>z.m.filter(m=>B.ty(m)==t).length),ms=missing(z,g),mk=new Set(ms.must.flatMap(x=>x.f)),p0=price1(z,g),out=[],seen=new Set();
     for(const x of [...ms.must,...ms.nice])for(const f of x.f){if(seen.has(f))continue;const t=op.find(t=>F[f][0].has(t));if(t==null)continue;let m=mid(z,[f],t);if(!m)continue;seen.add(f);const e=it.r<2?greater(it).find(e=>M[e.m[X.bases[z.b].p]][1]==f&&(it.r==0||!B.whyEss(it,e,new Set()))):null;if(e)m={...half(e.m[X.bases[z.b].p]),c:1};const y={...z,m:[...z.m,m]},p=B.odds(z,[t],MINL.exalt[1])[t+f]||0;if(!p&&!e)continue;
       out.push({f,t,m,y,e,p,key:mk.has(f),up:price1(y,g)/p0+(score(y,g)-score(z,g))*2})}
     return out.sort((a,b)=>b.key-a.key||b.up-a.up||b.p-a.p)}
+  /* ---- rerolling one mod ---- */
+  const markKey=b=>{const t=X.bases[b].t;return t=='Jewel'?'mGem':['Ring','Amulet'].includes(t)?'mJwl':MARTIAL.includes(t)||['Wand','Staff','Sceptre','Quiver'].includes(t)?'mWep':'mArm'};
+  const grades=it=>[0,1,2].filter(x=>PRICE[markKey(it.b)][x]!=null&&!B.why({...it,r:2},'mark',x,new Set()));
+  const useful=(it,R,m)=>['must','nice'].includes(R.get(m))&&tf(it,m)>=.6, 
+    /* what a changed item is worth next to the one you have. My price curves don't see every mod, so one more useful mod counts as roughly 10 to 15% more. */
+    valOf=(it,g,mode)=>{if(mode=='wear')return y=>obj(y,g,mode);const p0=price(it,g),s0=score(it,g);return y=>{const p=price(y,g),d=score(y,g)-s0,q=p0*(1+1.2*d);return d>0?p<p0*.98?p:Math.max(p,q):Math.min(p,q)}};
+  /* take m off and put every mod that can come back in its place: chance to be better, chance to be worse, average value */
+  function swap(it,g,mode,m,min,side){const z={...it,m:it.m.filter(x=>x!=m)},ty=side!=null?[side]:B.open(z);let ids=B.avail(z,ty,min);if(!ids.length)return null;
+    if(mode=='wear'&&ids.length>16){const w=ids.map(B.wt),T=w.reduce((a,x)=>a+x,0),o=[];let c=0,k=0;ids.forEach((id,j)=>{c+=w[j];while(k<16&&c>=(k+.5)*T/16){o.push(id);k++}});ids=o}
+    const flat=mode=='wear'&&ids.length==16,s0=score(it,g),n0=mode=='wear'?obj(it,g,mode):0,VL=valOf(it,g,mode),F={};let W0=0,up=0,dn=0,ev=0;
+    for(const id of ids){const w=flat?1:B.wt(id),nw=half(id),y={...z,m:[...z.m,nw]},v=VL(y),d=mode=='wear'?v-n0:(score(y,g)-s0)*40;W0+=w;ev+=w*v;if(d>.8&&(mode=='wear'||['must','nice'].includes(roles(y,g).get(nw)))){up+=w;F[M[id][1]]=(F[M[id][1]]||0)+w}else if(d<-.8)dn+=w}
+    return{up:up/W0,dn:dn/W0,ev:ev/W0,f:Object.keys(F).sort((a,b)=>F[b]-F[a])}}
+  /* mark some mods and reforge: exact for one mod, practice rolls for several */
+  function mark(it,g,mode,tg,x){const c=PRICE[markKey(it.b)][x]*tg.length,VL=valOf(it,g,mode),now=VL(it);let e;if(tg.length==1)e=swap(it,g,mode,it.m[tg[0]],MINL.mark[x],B.ty(it.m[tg[0]]));
+    else{const n=mode=='wear'?16:80,s0=score(it,g);e={up:0,dn:0,ev:0,f:[]};for(let k=0;k<n;k++){const y=B.use(it,'mark',x,new Set(),null,tg).it,v=VL(y),d=mode=='wear'?v-now:(score(y,g)-s0)*40;const Q=mode=='wear'?null:roles(y,g);e.up+=(d>.8&&(!Q||y.m.some(m=>m.f&&['must','nice'].includes(Q.get(m)))))/n;e.dn+=(d<-.8)/n;e.ev+=v/n}}
+    return e&&{...e,op:'mark',g:x,om:[],tg,c,hit:1,lose:0,av:(e.ev-now)*(mode=='wear'?1:SALE)-(mode=='wear'?0:c),v:mode=='wear'?e.ev-now-Math.log1p(c)*.5:(e.ev-now)*SALE-c}}
+  const bestMark=(it,g,mode,tg)=>grades(it).map(x=>mark(it,g,mode,tg,x)).filter(Boolean).sort((a,b)=>b.v-a.v)[0]||null;
+  const canMark=m=>!m.f&&!m.d&&!m.h;
+  /* how lucky the numbers of a mod are, 0 to 1, and the chance that a reroll beats them */
+  function luck(m){const T=[...M[m.i][4].matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)/g)].map(([,a,b],k)=>({a:+a,b:+b,v:m.v[k],d:/\./.test(a+b)?10:1})).filter(x=>x.b!=x.a);if(!T.length)return null;
+    const pos=T.reduce((a,x)=>a+(x.v-x.a)/(x.b-x.a),0)/T.length;let n=0,up=0;(function go(k,s){if(k==T.length){n++;up+=s/T.length>pos+1e-6;return}const x=T[k],c=Math.round((x.b-x.a)*x.d),q=Math.max(1,Math.ceil(c/60));for(let j=0;j<=c;j+=q)go(k+1,s+j/c)})(0,0);return{T,pos:Math.max(0,Math.min(1,pos)),up:up/n}}
+  /* every way to get rid of mod number k, best first */
+  function ways(it,g,mode,k,deep=true){const m=it.m[k],T=B.ty(m),R=roles(it,g),r=R.get(m),t=tf(it,m),L=luck(m),wear=mode=='wear',VL=valOf(it,g,mode),now=VL(it),out={m,k,L,W:[]},wantIt=['must','nice'].includes(r);
+    out.kind=it.cor?'cor':m.f?'lock':r=='skip'?'wrong':!wantIt?'luck':t<.6?'tier':L&&L.pos<.5?'num':'keep';if(it.cor||m.f)return out;
+    if(L){const c=PRICE.divine[0];let ev=0;const n=wear?12:150;for(let j=0;j<n;j++){const y=B.use(it,'divine').it;ev+=(wear?obj(y,g,mode):price(y,g))/n}out.div={c,up:L.up,av:(ev-now)*(wear?1:SALE)-(wear?0:c)}}
+    out.now=now;if(!deep&&!['wrong','tier'].includes(out.kind))return out;
+    const C={},sw=(x,min)=>C[it.m.indexOf(x)+'|'+min]??=swap(it,g,mode,x,min)||{up:0,dn:1,ev:now,f:[]},fin=w=>({...w,av:(w.ev-now)*(wear?1:SALE)-(wear?0:w.c),v:wear?w.ev-now-Math.log1p(w.c)*.5:(w.ev-now)*SALE-w.c});
+    if(it.r==1){const o=it.m.find(x=>x!=m),ok=o&&useful(it,R,o),f=plan(B.fresh(it.b,it.il),g,mode)[0],a=swap(it,g,mode,m,MINL.aug[1],T),mk=grades(it)[0];
+      if(ok&&mk!=null&&canMark(m)){const e=swap({...it,r:2},g,mode,m,MINL.mark[mk],T);if(e)out.W.push({k:'later',op:'mark',g:mk,om:[],c:PRICE[markKey(it.b)][mk],hit:1,lose:0,up:e.up,f:e.f})}
+      if(f&&f.k=='first')out.W.push({k:'fresh',c:f.c,n:f.n,hit:1,up:1,lose:0,f:[],act:{op:'fresh'}});
+      if(a){const ex=om=>out.W.push({k:'annul',op:'annul',g:0,om,c:PRICE.annul[0]+PRICE.aug[1]+om.reduce((s,x)=>s+PRICE[x][0],0),hit:om.length||it.m.length==1?1:1/it.m.length,lose:ok&&!om.length?1/it.m.length:0,up:a.up,f:a.f,act:{op:'annul',om}});ex([]);if(it.m.length>1)ex([T?'oDexAn':'oSinAn'])}
+      return out}
+    if(it.r!=2)return out;
+    /* forgemarks take exactly the mod you click */
+    if(canMark(m)){const G=grades(it).map(x=>mark(it,g,mode,[k],x)).filter(Boolean);if(G.length)out.W.push(...G.filter((w,i)=>i==0||w.v>G[0].v).map(w=>({k:'mark',...w})));
+      const bad=it.m.map((x,i)=>i).filter(i=>R.get(it.m[i])=='skip'&&canMark(it.m[i]));if(r=='skip'&&bad.length>1){const w=bestMark(it,g,mode,bad);if(w)out.W.push({k:'mark',all:1,...w})}}
+    out.nomark=it.m.some(x=>x.f)?'frac':m.d?'des':canMark(m)&&!grades(it).length?'il':m.c?'craft':'';
+    if(m.d){const z={...it,m:it.m.filter(x=>x!=m)},s=B.lim(z)[T]-z.m.filter(x=>B.ty(x)==T).length,e=sw(m,1),f=e.f;out.W.push(fin({k:'light',op:'annul',g:0,om:['oLight'],c:PRICE.annul[0]+PRICE.oLight[0]+bone(it.b),hit:1,lose:0,up:1-Math.pow(1-e.up,3),dn:Math.pow(e.dn,3),ev:e.ev,f,act:{op:'annul',om:['oLight']}}))}
+    /* chaos orbs pick by chance, omens narrow it down */
+    const loose=it.m.filter(x=>!x.f&&!x.h),side=T?'oDexEr':'oSinEr',low=l=>{const q=Math.min(...l.map(x=>M[x.i][2]));return l.filter(x=>M[x.i][2]==q)},seen=[];
+    for(const om of [[],['oWhit'],[side],['oWhit',side]]){let l=om.includes(side)?loose.filter(x=>B.ty(x)==T):loose;if(om.includes('oWhit'))l=low(l);if(!l.includes(m)){if(om.length==1&&om[0]=='oWhit')out.whit=l[0];continue}const hit=1/l.length;if(seen.some(h=>h>=hit))continue;seen.push(hit);
+      const A=[1,2].filter(x=>!B.why(it,'chaos',x,new Set(om))&&it.il>=MINL.chaos[x]).map(x=>{const E=l.map(y=>sw(y,MINL.chaos[x]));return fin({k:'chaos',op:'chaos',g:x,om,c:PRICE.chaos[x]+om.reduce((s,y)=>s+PRICE[y][0],0),hit,lose:l.filter(y=>y!=m&&useful(it,R,y)).length/l.length,up:sw(m,MINL.chaos[x]).up,ev:E.reduce((s,e)=>s+e.ev,0)/E.length,f:sw(m,MINL.chaos[x]).f,act:{op:'chaos',g:x,om}})}).sort((a,b)=>b.v-a.v);if(A[0])out.W.push(A[0])}
+    /* perfect essences and alloys: the new mod is certain, the removed one is not */
+    let E=null;const s0=score(it,g);for(const e of X.ess){const id=e.m[X.bases[it.b].p];if(!e.k||id==null)continue;const mm=half(id),good=score({...it,m:[...it.m.filter(x=>x!=m),mm]},g)-s0>.02;if(!good)continue;for(const om of [[],[T?'oDexCr':'oSinCr']]){if(B.whyEss(it,e,new Set(om)))continue;const l=B.swaps(it,M[id],new Set(om));if(!l.includes(m))continue;const w=fin({k:'ess',op:'ess',g:0,ess:e,id,om,c:e.p+om.reduce((s,y)=>s+PRICE[y][0],0),hit:1/l.length,lose:l.filter(y=>y!=m&&useful(it,R,y)).length/l.length,up:1,ev:l.reduce((s,y)=>s+VL({...it,m:[...it.m.filter(x=>x!=y),mm]}),0)/l.length,f:[M[id][1]],act:{op:'ess',om,ess:e}});if(!E||w.v>E.v)E=w}}
+    if(E)out.W.push(E);
+    out.W.forEach(w=>{w.act??={op:w.op,g:w.g,om:w.om,tg:w.tg}});/* if nothing pays off, the cheapest way to a good result comes first */const pays=out.W.some(w=>w.v>0),k2=w=>(w.c+w.lose*(wear?20:now))/(w.hit*Math.max(w.up,.02));out.pays=pays;out.W.sort(pays?(a,b)=>b.v-a.v:(a,b)=>k2(a)-k2(b));out.free=B.open(it).length;return out}
+  /* the mod most in need of a reroll */
+  function worst(it,g){const R=roles(it,g);let b=-1,bv=9;it.m.forEach((m,i)=>{if(m.h||m.f)return;const r=R.get(m),L=luck(m),v=r=='skip'?0:['must','nice'].includes(r)?tf(it,m)<.6?1+tf(it,m):2+(L?L.pos:1):4;if(v<bv){bv=v;b=i}});return b<0?it.m.findIndex(m=>!m.h):b}
   function advise(it,g,mode,N=60){
     const A={rate:rate(it,g),price:price(it,g),roles:roles(it,g),wear:mode=='wear'?ctx.wear(it):null,plan:[]};A.full=it.r==2&&!B.open(it).length&&!it.hid;A.miss=missing(it,g);
     if(it.cor){A.v='cor';return A}if(it.hid){A.v='hid';return A}
@@ -159,10 +209,14 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
     /* for a full item: is any swap worth it? */
     let best=null;if(A.full){const cand=[],add=(op,g0,om=[],ess)=>{if(ess?B.whyEss(it,ess,new Set(om)):B.why(it,op,g0,new Set(om)))return;cand.push({op,g:g0,om,ess,c:(ess?ess.p:PRICE[op][g0]??PRICE[op][0])+om.reduce((a,o)=>a+PRICE[o][0],0)})};
       for(const x of[1,2])for(const o of[[],['oWhit'],['oSinEr'],['oDexEr']])add('chaos',x,o);for(const e of X.ess)if(e.k&&e.m[X.bases[it.b].p]!=null){const f=M[e.m[X.bases[it.b].p]][1];if(g.must.some(x=>x[1].includes(f))||g.nice.some(x=>x[1].includes(f)))for(const o of[[],['oSinCr'],['oDexCr']])add('ess',0,o,e)}
-      const now=obj(it,g,mode),r0=score(it,g);for(const a of cand){let up=0,dn=0,s=0,pr=0;const n=30;for(let k=0;k<n;k++){const y=settle(B.use(it,a.op,a.g||0,new Set(a.om),a.ess).it,g,mode),d=mode=='wear'?obj(y,g,mode)-now:(score(y,g)-r0)*40;s+=d;up+=d>.8;dn+=d<-.8;pr+=price(y,g)}a.up=up/n;a.dn=dn/n;a.pr=(pr/n-A.price)*SALE-a.c;a.v=mode=='wear'?s/n-Math.log1p(a.c)*.5:a.pr}
+      const now=obj(it,g,mode),r0=score(it,g),VL=mode=='wear'?null:valOf(it,g,mode);for(const a of cand){let up=0,dn=0,s=0,pr=0;const n=30;for(let k=0;k<n;k++){const y=settle(B.use(it,a.op,a.g||0,new Set(a.om),a.ess).it,g,mode),d=mode=='wear'?obj(y,g,mode)-now:(score(y,g)-r0)*40;s+=d;up+=d>.8;dn+=d<-.8;pr+=VL?VL(y):0}a.up=up/n;a.dn=dn/n;a.pr=(pr/n-A.price)*SALE-a.c;a.v=mode=='wear'?s/n-Math.log1p(a.c)*.5:a.pr}
+      if(grades(it).length&&it.r==2){const R=A.roles,bad=it.m.map((m,i)=>i).filter(i=>R.get(it.m[i])=='skip'&&canMark(it.m[i])),w=bad.length?bestMark(it,g,mode,bad):null;if(w){cand.push(w);A.mk=w}}
       cand.sort((a,b)=>b.v-a.v);if(cand[0]&&cand[0].v>(mode=='wear'?.05:0)&&cand[0].up>cand[0].dn*.5)best=cand[0]}
-    A.best=best;A.plan=plan(it,g,mode,best);const f=A.fin;
+    A.best=best;A.plan=plan(it,g,mode,best);
+    /* first the orb that picks at random, then the forgemark that locks */
+    if(best&&best.op!='mark'&&A.mk&&A.mk.v>0){const k=A.plan.findIndex(s=>s.k=='fix'),bad=it.m.filter(m=>A.roles.get(m)=='skip'&&canMark(m));A.plan.splice(k+1,0,{k:'fix',bad,mv:A.mk,full:true,act:null,c:A.mk.c,p:A.mk.up})}
+    const f=A.fin;
     if(mode=='wear'){const up=!A.wear.cant&&!A.wear.sp&&A.wear.score>=3;A.v=up?(A.full?'done':'upgo'):A.full?(best?'risk':'stop'):f.p>=.25?'go':f.p>=.06?'risk':it.r==0?'bad':it.r==1?'over':'stop'}
     else A.v=A.full?(best?'risk':A.price>=1?'sellnow':'junk'):it.r==1&&A.plan[0]?.k=='over'?'over':f.win>=.35&&f.ev>0?'go':f.win>=.12||f.ev>0?'risk':A.price>=1?'sellnow':it.r==0?'bad':it.r==1?'over':'junk';
     return A}
-  return{addable,boneKey,pickEss,pscore,read,rate,price,price1,advise,plan,rank,tf,roles,goals,bestGoal,missing,score,poolFam,cap,dpsOf,bone,extras,restore,N0,special,finish}}
+  return{ways,worst,luck,markKey,grades,addable,boneKey,pickEss,pscore,read,rate,price,price1,advise,plan,rank,tf,roles,goals,bestGoal,missing,score,poolFam,cap,dpsOf,bone,extras,restore,N0,special,finish}}

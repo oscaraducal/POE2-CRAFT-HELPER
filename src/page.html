@@ -44,7 +44,7 @@ a.tl{color:var(--hot);font-weight:700}
 <style>
 #cpaste{min-height:128px;margin-top:10px}.top .no2{color:var(--dn);margin-top:8px}.ex{align-items:center;margin-top:12px;gap:8px 10px}.ex button{min-height:38px;padding:5px 12px}
 #pickbox{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}#pickbox summary{cursor:pointer;color:var(--hot);font-weight:700}#pickbox>div{padding-top:16px}
-.empty #desk,.empty .rec,.empty #goalb,.empty details.box{display:none}
+.empty #desk,.empty .rec,.empty #rollb,.empty #goalb,.empty details.box{display:none}
 .what{line-height:1.25}.what>span{display:block;color:var(--dim);font-size:15.5px}.what b{font:700 clamp(24px,3vw,31px)/1.1 "Alegreya SC",Georgia,serif;color:#f1dcab}.what em{font-style:normal;color:var(--dim)}
 .ocard{margin-top:16px;border:1px solid var(--brass);background:var(--deep);border-radius:4px;padding:16px 18px;display:grid;gap:8px;max-width:75ch}.ocard p+p b{color:var(--hot)}
 .det{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between;padding-bottom:18px;margin-bottom:24px;border-bottom:1px solid var(--line)}.det .seg button{flex:none;padding:6px 14px}.what em{display:block;font-size:17px;margin-top:2px}.det label{display:flex;gap:8px;align-items:center;color:var(--dim)}
@@ -98,6 +98,17 @@ a.tl{color:var(--hot);font-weight:700}
 .mg li,.nl li{padding:6px 0;border-top:1px solid #33271a;line-height:1.3}.mg small,.nl small{display:block;color:var(--dim);font-size:14.5px}.mg li.on span,.nl li.on span{color:#a5ebdf}.nl{margin-top:10px!important}.nl li:first-child{border:0}
 .ch{display:flex;flex-wrap:wrap;gap:6px}.ch li{border:1px solid #3a2d1a;border-radius:3px;padding:2px 8px;font-size:15px;color:var(--dim)}.ch .bad{border-color:var(--dn);color:var(--dn)}
 </style>
+<style>
+button.tag{min-height:0;border:0;padding:0 6px;line-height:1.35;cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}button.tag:hover{filter:brightness(1.25)}
+.lk{background:none;border:0;padding:4px 0;color:var(--hot);font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:0}
+.rollb{background:var(--deep);border-top:1px solid var(--brass)}.rg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start;margin-top:22px}@media(max-width:900px){.rg{grid-template-columns:minmax(0,1fr)}}
+#rlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}.rm{width:100%;text-align:start;display:block;padding:11px 14px;line-height:1.3;background:var(--bg)}.rm small{display:block;color:var(--dim);font-size:15px;margin-top:5px}.rm[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot);background:#2a1f10}
+.mt{display:block;height:6px;border-radius:3px;margin:10px 5px 3px;background:linear-gradient(90deg,#7a3420,#8a6a26 50%,#2f7a6c);position:relative}.mt i{position:absolute;top:-4px;width:6px;height:14px;margin-left:-3px;border-radius:2px;background:#f1dcab;box-shadow:0 0 0 2px var(--deep)}
+#rbox{scroll-margin-top:14px}#rbox h3{font-size:clamp(25px,3vw,31px);margin:2px 0 8px}#rbox p{max-width:68ch}.nt{margin-top:10px;border-left:3px solid var(--brass);padding-left:12px}
+.ways{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:12px}.ways>li{border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:14px 16px}.ways>li.best{border-color:var(--hot)}.ways h4,.alt{font:700 21px/1.15 "Alegreya SC",Georgia,serif;color:#f1dcab;margin:0 0 4px}.alt{margin-top:22px}.bst{display:inline-block;background:var(--hot);color:var(--deep);border-radius:3px;padding:1px 8px;font:700 15px/1.35 "Alegreya Sans",sans-serif;margin-right:8px;vertical-align:2px}
+.ways dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px 22px;margin:10px 0 0;clear:both}.ways dt{font-size:15px;color:var(--dim)}.ways dd{margin:0;line-height:1.3;font-weight:700}.ways button{margin-top:12px}.wn{color:var(--dim);margin-top:8px}.fn{margin-top:14px;font-size:15.5px}
+</style>
+<section class="band rollb" id="rollb" hidden><div class="in"><h2>Reroll a bad roll</h2><p class="dim" style="max-width:70ch;margin-top:8px">Pick the mod you don’t like. The bar shows how lucky its number is. You also see every way to change it, with the chance and the cost.</p><div class="rg"><ul id="rlist"></ul><div id="rbox" aria-live="polite"></div></div></div></section>
 <section class="band" id="goalb"><div class="in" id="goal"></div></section>
 <style>
 .stash{background:var(--deep);padding:18px}.stash h3{font-size:20px;margin:16px 0 8px}.stash h3:first-child{margin-top:0}
@@ -130,6 +141,8 @@ details.box{border-top:1px solid var(--brass);background:var(--deep)}details.box
   <div><h3>Greater and Perfect orbs</h3><p>They do the same job but skip weak mods: level 44+ or 70+ for Transmutation and Augmentation, 35+ or 50+ for Regal, Exalted and Chaos.</p></div>
   <div><h3>One crafted, one desecrated</h3><p>An item holds only one mod from an essence or alloy, and only one from a bone. Choose that crafted mod carefully.</p></div>
   <div><h3>No way back</h3><p>Rarity only goes up. If a cheap first step misses, take a new white base instead of trying to rescue the item.</p></div>
+  <div><h3>Low number</h3><p>Right mod, bad number? A Divine Orb rerolls every number inside its tier. It never changes the mod or the tier, and it skips fractured mods.</p></div>
+  <div><h3>Wrong mod</h3><p>White or Magic item: take a new base. Rare item: put a Forgemark on the bad mod and reforge. It hits only the mod you pick, but it works once per item.</p></div>
   <div><h3>Corrupt last</h3><p>A Vaal Orb stops nearly all further crafting, so finish quality, sockets and mods first.</p></div>
  </div></div></section>
 
@@ -153,7 +166,7 @@ details.box{border-top:1px solid var(--brass);background:var(--deep)}details.box
 <footer class="band foot"><div class="in">
  <p><b>Odds.</b> The game hides its real mod odds. This page assumes the best tiers are rarer, and skill levels much rarer. I checked that against the market with 10 weapon types: on average, crafting a good weapon cost about the same as buying one (1.03 times the price). Single types were further off, from 0.3 to 4.4 times.</p>
  <p><b>Item prices.</b> They are guesses from about 70 searches on the official trade site on Dec 29, 2026, using the 10 cheapest instant-buy listings each time. Trade rules don’t allow a tool like this to read item listings by itself, so use the listing link before you sell.</p>
- <p><b>Ratings and goals.</b> They reflect my own view of what buyers want. Not simulated: Vaal Orbs, reforging, Forgemarks, catalysts, and the Homogenising and Coronation omens. Flasks and charms are detected but not rated.</p>
+ <p><b>Ratings and goals.</b> They reflect my own view of what buyers want. My price curves don’t see every mod, so when a reroll adds one more useful mod, I count it as roughly 10 to 15% more. Not simulated: Vaal Orbs, Bloodmarks, catalysts, and the Homogenising and Coronation omens. Flasks and charms are detected but not rated.</p>
  <p>Free and open. Found a mistake, or want something added? <a href="https://github.com/oscaraducal/POE2-CRAFT-HELPER/issues" style="color:var(--hot)">Tell me on GitHub</a>.</p>
  <p>This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p></div></footer>
 

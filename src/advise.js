@@ -53,12 +53,12 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
   /* ---- how good is each mod for a goal ---- */
   const tiers={};const rank=(it,m)=>{const p=X.bases[it.b].p,k=p+'|'+M[m.i][0]+grp(m);const l=tiers[k]??=[...new Set(X.pools[p].m.filter(i=>M[i][0]==M[m.i][0]&&M[i][1]==grp(m)).map(i=>M[i][2]))].sort((a,b)=>b-a),r=l.indexOf(M[m.i][2]);return r<0?null:[r+1,l.length]};
   const TF=[1,.9,.78,.62,.45,.3,.2],TL=[1,.62,.35,.2,.1],TM=[1,.88,.4,.15];
-  const tf=(it,m)=>{const r=rank(it,m);if(!r)return .85;const g=grp(m),t=/SkillGemLevel/.test(g)?TL:g=='MovementVelocity'?TM:TF;return t[Math.min(t.length,r[0])-1]};
+  const tf=(it,m)=>{const r=rank(it,m);if(!r)return .85;const g=grp(m);if(r[1]==2&&r[0]==2&&/SkillGemLevel/.test(g))return .35;const t=/SkillGemLevel/.test(g)?TL:g=='MovementVelocity'?TM:TF;return t[Math.min(t.length,r[0])-1]};
   const pf={};const poolFam=b=>{const p=X.bases[b].p;return pf[p]??=(()=>{const o={};for(const i of X.pools[p].m)(o[M[i][1]]??=[new Set(),[]],o[M[i][1]][0].add(M[i][0]),o[M[i][1]][1].push(i));return o})()};
   const gc={};const goals=b=>gc[b]??=goalsFor(X.bases[b],f=>f in poolFam(b));
   /* role of every mod: must, nice, ok (leave to luck) or skip */
   function roles(it,g){const R=new Map(),left=g.must.map(x=>x[2]),L=it.m.filter(m=>!m.h).sort((a,b)=>tf(it,b)-tf(it,a));
-    for(const m of L){const f=grp(m);if(m.i>=N0||f[0]=='x'){R.set(m,'special');continue}let k=g.must.findIndex((x,i)=>left[i]>0&&x[1].includes(f));if(k>=0){left[k]--;R.set(m,'must');continue}
+    for(const m of L){const f=grp(m);if(m.i>=N0||f[0]=='x'){R.set(m,'special');continue}if(f==ATLV){R.set(m,'nice');continue}let k=g.must.findIndex((x,i)=>left[i]>0&&x[1].includes(f));if(k>=0){left[k]--;R.set(m,'must');continue}
       if(g.nice.some(x=>x[1].includes(f))||g.must.some(x=>x[1].includes(f)))R.set(m,'nice');else R.set(m,g.roll.includes(f)?'ok':/^Local|AlloyA|Essence/.test(f)&&m.c?'ok':'skip')}
     return R}
   const W={must:1,nice:.6,ok:.2,special:.5,skip:0};
@@ -74,22 +74,45 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
     return(b.w[0][0]+top('LocalPhysicalDamage'))*(1+(top('LocalPhysicalDamagePercent')+top('LocalIncreasedPhysicalDamagePercentAndAccuracyRating')+18)/100)*1.2*b.w[1]*(1+top('LocalIncreasedAttackSpeed')/100)}));
   const dpsOf=s=>s.w?s.w.f.reduce((a,x)=>a+x,0)*s.w.aps:0;
   const maxLv=t=>/Bow|Staff|staff|Two|Talis|Cross|Trap/.test(t)?5:4;
-  /* rough asking price in chaos */
-  const lifeOf=it=>it.m.reduce((a,m)=>a+(!m.h&&grp(m)=='IncreasedLife'?nums(B.text(m))[0]:0),0);
+  /* ---- asking price in chaos, fitted to live listings (Dec 29 and 30, 2026) ---- */
+  const lifeOf=it=>it.m.reduce((a,m)=>a+(!m.h&&/Life/.test(grp(m))?+(B.text(m).match(/(\d+) to maximum Life/)||[0,0])[1]:0),0);
+  const val1=(it,f)=>it.m.reduce((a,m)=>a+(!m.h&&f.includes(grp(m))?nums(B.text(m))[0]:0),0), clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+  /* best armour, evasion and energy shield this kind of base can reach at 20% quality, and the best life roll */
+  const dm={};const dmax=b=>{const p=X.bases[b].p;return dm[p]??=(()=>{const L=X.bases.map((x,i)=>[x,i]).filter(([x])=>x.p==p&&!x.x),D=DEFS[(p.split('/')[1]||'').split('#')[0]]||DEFS[SHSUB[X.bases[b].t]],F=poolFam(b),o={};const top=f=>F[f]?rng(M[F[f][1].reduce((a,c)=>M[c][2]>M[a][2]?c:a)][4]).map(x=>x[1]):[];
+    const fl=D?top(D.f):[],inc=D?top(D.p)[0]||0:0,ks=['AR','EV','ES'].filter(k=>Math.max(...L.map(([x])=>x[k]||0))>0);ks.forEach((k,j)=>o[k]=(Math.max(...L.map(([x])=>x[k]||0))+(fl[Math.min(j,fl.length-1)]||0))*(1+inc/100)*1.2);return{o,life:top('IncreasedLife')[0]||150}})()};
+  /* life, resistances and defence, each as a share of the best possible, added up (3 is perfect) */
+  const defU=(it,s,R)=>{const q=dmax(it.b),k=Object.keys(q.o),v={AR:s.AR,EV:s.EV,ES:s.ES-(X.bases[it.b].t=='Body Armour'?Math.floor(s.EV/12):0)};return{L:lifeOf(it)/q.life,R:R/130,D:k.length?k.reduce((a,x)=>a+v[x]/q.o[x],0)/k.length:0}};
+  const DC={Body:[[.8,.04],[1.4,.2],[1.75,.7],[2.05,1.7],[2.5,24],[2.8,110],[3,260]],BodyAR:[[.8,.04],[1.4,.2],[1.75,.7],[2.04,1.7],[2.25,6],[2.5,125],[2.8,480],[3,900]],Helmet:[[.8,.04],[1.4,.12],[1.6,.2],[1.98,.5],[2.4,10],[2.7,38],[3,110]],
+    Gloves:[[.7,.04],[1.1,.2],[1.36,1],[1.75,9],[2.2,28],[2.7,80]],Boots30:[[.6,.2],[1,1.6],[1.36,5],[1.75,32],[2.2,85],[2.7,200]],Boots35:[[.6,.8],[1,4],[1.36,11],[1.75,72],[2.2,190],[2.7,450]],Shield:[[.8,.04],[1.4,.2],[1.95,3.4],[2.4,15],[2.8,48]]};
   function price1(it,g){
-    const b=X.bases[it.b],t=b.t,s=ctx.stats(it),R=Math.max(0,s.FR)+Math.max(0,s.CR)+Math.max(0,s.LR),sub=(b.p.split('/')[1]||'').split('#')[0];let p=.03;
+    const b=X.bases[it.b],t=b.t,s=ctx.stats(it),R=Math.max(0,s.FR)+Math.max(0,s.CR)+Math.max(0,s.LR),sub=(b.p.split('/')[1]||'').split('#')[0],hv=(k,q=.6)=>it.m.some(m=>!m.h&&k.includes(grp(m))&&tf(it,m)>=q);let p=.03;
     if(it.r==0)return .03;
-    if(MARTIAL.includes(t)){const x=dpsOf(s)/cap(t)+it.m.reduce((a,m)=>a+(!m.h&&MELV.includes(grp(m))?nums(B.text(m))[0]:0),0)/maxLv(t)*.21;p=li(MK.w[t],x)*(b.w[2]?1:.25)}
-    else if(g.id=='attack'&&(t=='Ring'||t=='Gloves')){let q=0,n=0;for(const m of it.m){if(m.h)continue;const th=FLATG[grp(m)];if(!th)continue;const v=nums(B.text(m)),a=(v[0]+v[1])/2/th;n++;q+=Math.max(0,Math.min(1,(a-.6)/.4))}
-      p=t=='Ring'?li([[0,.04],[1,.14],[2,3],[3,555]],q):li([[0,.04],[1,.1],[2,1],[3,390]],q);if(n==3)p=Math.max(p,t=='Ring'?2:.8);
-      p*=q<2.5?Math.exp(Math.min(R,90)*(q>1?.034:.012)-(t=='Gloves'?.4:0)):Math.exp(Math.min(R,90)*.006);if(t=='Gloves')for(const k of ['IncreasedAttackSpeed','CriticalStrikeMultiplier','GlobalIncreaseMeleeSkillGemLevel'])if(it.m.some(m=>!m.h&&grp(m)==k&&tf(it,m)>=.78))p*=1.5}
-    else if(t=='Amulet'){const lv=it.m.filter(m=>!m.h&&g.must[0][1].includes(grp(m))).reduce((a,m)=>a+nums(B.text(m))[0],0),v=k=>it.m.some(m=>!m.h&&k.includes(grp(m))&&tf(it,m)>=.75),K={melee:1,spell:.2,proj:.2,minion:.06}[g.id]??.2;p=lv>=3?85*K:lv>=2?Math.max(.3,5*K):lv?.1:.05;if(lv>=2){if(v(['CriticalStrikeChance']))p*=g.id=='minion'?1:3.3;if(v(['CriticalStrikeMultiplier','SpellDamage','IncreasedCastSpeed']))p*=g.id=='minion'?1:2.5;if(v(['BaseSpirit','GlobalEnergyShieldPercent','GlobalEvasionRatingPercent','MaximumLifeIncreasePercent']))p*=g.id=='minion'?3:1.4}}
-    else if(g.id=='def'&&['Helmet','Body Armour','Boots'].includes(t)&&sub=='es'){const es=s.ES;
-      if(t=='Body Armour')p=li([[300,.05],[600,2],[850,68],[1050,500]],es)*Math.exp((Math.min(R,120)-70)*.012);
-      if(t=='Helmet')p=li([[150,.05],[350,5],[480,45]],es)*Math.exp((Math.min(R,110)-60)*.015);
-      if(t=='Boots')p=li([[80,.3],[200,5],[250,18],[330,60]],es)*Math.exp((Math.min(R,120)-70)*.03)*(s.ms>=35?4.8:s.ms>=30?1:s.ms>=25?.3:.05)}
-    else if(t=='Belt'){p=li([[0,.04],[70,.2],[100,3],[140,20],[180,120]],R+Math.max(0,s.XR)*.6+lifeOf(it)*.22)}
-    else{const c=MK.c[t+(sub&&t!='Jewel'?'/'+sub:'')+':'+g.id]||MK.c[t+':'+g.id]||MK.c.any;p=li(c,pscore(it,g));if(t=='Boots')p*=s.ms>=35?3:s.ms>=30?1:.1}
+    if(MARTIAL.includes(t)){const x=dpsOf(s)/cap(t)+val1(it,MELV)/maxLv(t)*.21+val1(it,[ATLV])/maxLv(t)*(t=='Dagger'?.44:.21);p=li(MK.w[t],x)*(b.w[2]?1:.25)}
+    else if(t=='Gloves'){let q=0;for(const m of it.m){const th=!m.h&&FLATG[grp(m)];if(!th)continue;const v=nums(B.text(m));q+=clamp(((v[0]+v[1])/2/th-.6)/.4)}
+      const lv=val1(it,['GlobalIncreaseMeleeSkillGemLevel']),as=val1(it,['IncreasedAttackSpeed']);
+      /* +2 Melee Skills is what buyers look for, and attack speed on top of it multiplies the price */
+      const fl=li([[0,.04],[1,.25],[2,1.3],[3,120]],q),ml=lv>=2?14:lv?.5:0;p=(fl+ml)*(lv>=2&&q>.8?1.8:1)*(as>=14?lv>=2?13:25:as>=8?9:as?3:1)*Math.exp(Math.min(R,90)*(lv>=2?.003:.008));if(!lv&&!q&&as)p=.6;
+      const u=defU(it,ctx.q20(it),R);p=Math.max(p,li(DC.Gloves,u.L+u.R+u.D*.35));if(sub=='es')p=Math.max(p,li([[100,.1],[170,5],[222,190],[244,290]],ctx.q20(it).ES)*clamp((lifeOf(it)-50)/50)*clamp(R/85))}
+    else if(g.id=='attack'&&t=='Ring'){let q=0,n=0;for(const m of it.m){const th=!m.h&&FLATG[grp(m)];if(!th)continue;const v=nums(B.text(m));n++;q+=clamp(((v[0]+v[1])/2/th-.6)/.4)}
+      p=li([[0,.04],[1,.14],[1.5,1.7],[2,4],[2.5,60],[3,555]],q);if(n==3)p=Math.max(p,2);p*=q<2.5?Math.exp(Math.min(R,110)*(q>1?.025:.012)):Math.exp(Math.min(R,90)*.006)}
+    else if(t=='Ring'&&g.id=='def')p=li([[0,.04],[60,.06],[99,1],[120,10],[153,32],[185,90]],R+Math.max(0,s.XR)*.6+lifeOf(it)*.3);
+    else if(t=='Amulet'){const lv=val1(it,g.must[0][1]),i={melee:0,spell:1,proj:2,minion:3}[g.id],c=hv(['CriticalStrikeChance'],.75),d=hv(['CriticalStrikeMultiplier'],.75),sp=val1(it,['BaseSpirit'])>=42;
+      if(lv>=3){p=[78,17,17,5][i]*(c?[4.2,18,4.8,1][i]:1)*(d?[2.6,2.5,2.4,1][i]:1)*(c&&d?[6,2,3,1][i]:1)*(1+2.3*clamp((lifeOf(it)-60)/40)*clamp(R/50))*(hv(['GlobalEnergyShieldPercent'],.6)&&i==1?1.8:1)*(sp?[1.5,1.5,1.5,22][i]:1)*(hv(['SpellDamage'],.75)?[1,1.9,1,1][i]:1)*(hv(['GlobalEvasionRatingPercent','MaximumLifeIncreasePercent','IncreasedCastSpeed'],.75)?1.3:1)}
+      else p=lv>=2?[2.5,1,1,.4][i]*(c||d?2:1)*(sp?i==3?4:1.3:1):lv?.1:.05}
+    else if(['Body Armour','Helmet','Boots'].includes(t)&&sub=='es'){const q=ctx.q20(it),es=q.ES,lf=lifeOf(it);
+      if(t=='Body Armour')p=li([[300,.05],[500,.6],[600,2],[700,16],[800,125],[950,500]],es)*Math.exp((Math.min(R,120)-70)*.012)*(1+.6*clamp((lf-50)/50));
+      if(t=='Helmet')p=li([[150,.05],[300,2],[350,7],[400,18],[480,70]],es)*Math.exp((Math.min(R,110)-60)*.018)*(1+.9*clamp((lf-50)/50));
+      if(t=='Boots')p=li([[80,.3],[200,5],[250,15],[330,60]],es)*Math.exp((Math.min(R,120)-70)*.03)*(s.ms>=35?4.8:s.ms>=30?1:s.ms>=25?.3:.05)*(1+3*clamp((lf-50)/50))}
+    else if(['Body Armour','Helmet','Boots','Buckler','Targe','Tower Shield','Crest Shield'].includes(t)){const u=defU(it,ctx.q20(it),R+Math.max(0,s.XR)*.6);
+      if(t=='Body Armour'){const U=u.L+u.R+u.D,z=val1(it,['BaseSpirit']);p=li(sub=='ar'?DC.BodyAR:DC.Body,U)*(1+19*clamp((z-30)/22)*clamp((U-1)/.8))*(sub=='eves'?.6:1)}
+      else if(t=='Helmet')p=li(DC.Helmet,u.L+u.R+u.D)*(sub=='ar'?2:1);
+      else if(t=='Boots')p=s.ms>=30?li(s.ms>=35?DC.Boots35:DC.Boots30,u.L+u.R+u.D*.35):li(DC.Boots30,u.L+u.R+u.D*.35)*(s.ms>=25?.2:.04);
+      else p=li(DC.Shield,u.L+u.R+u.D)*(t=='Tower Shield'?1:t=='Buckler'?.5:.7)}
+    else if(t=='Belt')p=li([[0,.04],[70,.2],[98,3.2],[108,10],[126,18],[143,65],[170,170]],R+Math.max(0,s.XR)*.6+lifeOf(it)*.22);
+    else if(t=='Quiver'){const lv=val1(it,['GlobalIncreaseProjectileSkillGemLevel']),as=val1(it,['IncreasedAttackSpeed']),n=[['DamageWithBowSkills'],['AttackCriticalStrikeMultiplier'],['AttackCriticalStrikeChance'],['AdditionalArrowChanceCanExceed100%']].filter(k=>hv(k,.75)).length,f=FLAT4.filter(k=>hv([k],.75)).length;
+      p=(lv?as>=13?3:as>=8?1:.4:as?.25:.05)*Math.pow(5.5,Math.min(n,3))*Math.pow(2.4,f)}
+    else if(t=='Sceptre'){const lv=val1(it,g.must[0][1]),z=val1(it,['LocalIncreasedSpiritPercent','LocalIncreasedSpiritAndMana']),d=val1(it,['AlliesInPresenceAllDamage']);p=(lv>=4?13:lv>=3?2.2:lv?.5:.08)*Math.exp(clamp(z-45,-30,30)*.07)*(lv>=3&&d>=60?1+(lv>=4?50:9)*clamp((d-60)/30):1)}
+    else{const c=MK.c[t+(sub&&t!='Jewel'?'/'+sub:'')+':'+g.id]||MK.c[t+':'+g.id]||MK.c.any;p=li(c,pscore(it,g))}
     return Math.max(.03,Math.min(9000,p*(it.r==1?.7:1)))}
   const price=(it,g)=>{let best=0;for(const x of goals(it.b))best=Math.max(best,price1(it,x));return g?Math.max(price1(it,g),best):best};
   /* the goal this item fits best */
@@ -106,20 +129,34 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
   function firstWant(it,g,ess){const skip=ess&&ess.f,ms=missing({...it,m:[]},g);let f=[];for(const x of ms.must){const l=x.f.filter(y=>y!=skip);if(x.f.includes(skip)&&x.n<=1)continue;f.push(...l)}
     if(!f.length)f=ms.nice.flatMap(x=>x.f).filter(y=>y!=skip);return[...new Set(f)]}
   const fam1=(it,f)=>it.m.some(m=>!m.h&&f.includes(grp(m)));
-  const rollFirst=(b,il,want,avoid)=>{let it=B.use(B.fresh(b,il),'trans',1).it,c=PRICE.trans[1]+RATE.ex;if(!fam1(it,want)&&!fam1(it,[avoid])){it=B.use(it,'aug',1).it;c+=PRICE.aug[1];return{it,c,aug:1,ok:fam1(it,want)&&!fam1(it,[avoid])}}return{it,c,ok:fam1(it,want)&&!fam1(it,[avoid])}};
+  /* ---- crafting rules. t1: how good the first key mod must be. two: both magic mods must help. k2: good mods needed once it is Rare. b: bad mods that end the craft. mk: reforge bad mods at the end ---- */
+  const POL={lo:{t1:0,lo:1},t2:{t1:.75,mk:1},stop:{t1:.75,k2:2,b:2,mk:1},two:{t1:.75,t2:.6,two:1,b:2,mk:1},two3:{t1:.75,t2:.6,two:1,k2:3,b:2,mk:1},bat:{t1:.75,reg:1,bat:1,b:2,mk:1},bat2:{t1:.75,t2:.6,two:1,reg:1,bat:1,b:2,mk:1}};
+  const polOf=(b,g)=>ctx.aim&&ctx.aim()=='hi'?POL[ctx.force||MK.r?.[X.bases[b].p+' '+g.id]||'t2']:POL.lo;
+  const okMagic=(it,g,want,avoid,P)=>{const R=roles(it,g),f=m=>['must','nice'].includes(R.get(m));return it.m.some(m=>want.includes(grp(m))&&grp(m)!=avoid&&tf(it,m)>=P.t1)&&(P.lo||!fam1(it,[avoid]))&&(!P.two||it.m.length>1&&it.m.every(m=>f(m)&&tf(it,m)>=P.t2))};
+  const rollOne=(b,il,g,want,avoid,P)=>{let it=B.use(B.fresh(b,il),'trans',1).it,c=PRICE.trans[1]+RATE.ex,aug=0,ok=okMagic(it,g,want,avoid,P);const dead=fam1(it,[avoid])||P.two&&!(['must','nice'].includes(roles(it,g).get(it.m[0]))&&tf(it,it.m[0])>=P.t2);if(!ok&&!dead){it=B.use(it,'aug',1).it;c+=PRICE.aug[1];aug=1;ok=okMagic(it,g,want,avoid,P)}return{it,c,aug,ok}};
+  /* a handful of magic items that pass the rules, with what it took to roll them */
+  const SC={};const starts=(b,il,g,P)=>{const e=P.reg?null:pickEss({...B.fresh(b,il),m:[]},g),want=firstWant(B.fresh(b,il),g,e),k=[b,il,g.id,JSON.stringify(P),e&&e.f].join();const o=SC[k]??=(()=>{const L=[];let n=0,a=0;for(;n<9000&&L.length<(P.two?30:40);){const x=rollOne(b,il,g,want,e&&e.f,P);n++;a+=x.aug;if(x.ok)L.push(x.it)}return{L,n:n/Math.max(1,L.length),a:a/n,want,avoid:e&&e.f,e}})();return{...o,each:PRICE.trans[1]+RATE.ex+o.a*PRICE.aug[1],p:1/o.n}};
   const boneKey=b=>['Ring','Amulet','Belt'].includes(X.bases[b].t)?'bJew':X.bases[b].t=='Jewel'?'bGem':MARTIAL.includes(X.bases[b].t)||['Wand','Staff','Sceptre','Quiver'].includes(X.bases[b].t)?'bWep':'bArm', bone=b=>PRICE[boneKey(b)][0];
   const obj=(it,g,mode)=>{if(mode!='wear')return Math.log(price(it,g))*6+score(it,g)*4;const w=ctx.wear(it);return w.score-(w.cant?4:0)-(w.fix?2:0)-(w.sp?12:0)};
   function settle(it,g,mode){if(!it.hid)return it;let b=null,bv=-1e9;it.hid.o.forEach((o,k)=>{const q=B.reveal(it,k).it,v=obj(q,g,mode);if(v>bv){bv=v;b=q}});return b||it}
   /* which side to fill next, and what we want there */
   function nextSide(it,g){const o=B.open(it);if(!o.length)return null;const ms=missing(it,g);let best=null;for(const t of o){const must=[...new Set(ms.must.flatMap(x=>onSide(it.b,x.f,t)))],nice=[...new Set(ms.nice.flatMap(x=>onSide(it.b,x.f,t)))],n=ms.must.filter(x=>onSide(it.b,x.f,t).length).length,v=n*10+(must.length?5:0)+(nice.length?1:0)-t*.5;if(!best||v>best.v)best={v,t,must,nice,n,om:o.length>1}}return best}
+  /* Perfect Essence of Battle adds + Attack Skill levels. With the Dextral omen it can only take a suffix. */
+  const battle=(it,g,mode)=>{const id0=X.ess.find(e=>e.k==1&&e.m[X.bases[it.b].p]!=null&&M[e.m[X.bases[it.b].p]][1]==ATLV);if(!id0||it.r!=2||it.m.some(m=>m.c||m.h)||it.cor)return null;const id=id0.m[X.bases[it.b].p];let om=['oDexCr'];if(B.whyEss(it,id0,new Set(om)))return null;const l=B.swaps(it,M[id],new Set(om));if(!l.length)return null;
+    const now=price(it,g),v=l.map(y=>price({...it,m:[...it.m.filter(x=>x!=y),{i:id,v:[],c:1}]},g)),ev=v.reduce((a,x)=>a+x,0)/l.length,c=id0.p+PRICE.oDexCr[0];return{e:id0,id,om,c,l,now,ev,up:v.filter(x=>x>now*1.15).length/l.length,gain:(ev-now)*SALE-c}};
   /* one full practice craft, start to finish, counting what it used */
-  function finish(it0,g,mode){let it=it0,c=0,n=0;const u={},pay=(k,i=0)=>{u[k+'|'+i]=(u[k+'|'+i]||0)+1;c+=PRICE[k][i]},payE=e=>{u['ess|'+e.id]=(u['ess|'+e.id]||0)+1;c+=e.p};
-    if(it.r<2){const e0=pickEss({...it,m:[]},g),w=firstWant(it,g,e0);if(it.r==0||(it.m.length>1&&!it.m.some(m=>['must','nice'].includes(roles(it,g).get(m)))))for(let k=0;k<60;k++){const y=rollFirst(it.b,it.il,w,e0&&e0.f);u.base=(u.base||0)+1;c+=RATE.ex;pay('trans',1);if(y.aug)pay('aug',1);it=y.it;if(y.ok)break}
-      const e=pickEss(it,g)||e0;if(e&&!B.whyEss(it,e.e,new Set())){it=B.use(it,'ess',0,new Set(),e.e).it;payE(e.e)}else{it=B.use(it,'regal',1).it;pay('regal',1)}}
-    let bn=it.m.some(m=>m.d);while(n++<7){const s=nextSide(it,g);if(!s)break;const same=B.lim(it)[s.t]-it.m.filter(m=>B.ty(m)==s.t).length;
+  function finish(it0,g,mode){let it=it0,c=0,n=0;const P=polOf(it.b,g),u={},pay=(k,i=0,x=1)=>{u[k+'|'+i]=(u[k+'|'+i]||0)+x;c+=PRICE[k][i]*x},payE=e=>{u['ess|'+e.id]=(u['ess|'+e.id]||0)+1;c+=e.p},end=()=>({it,c,u});
+    const good=()=>{const R=roles(it,g);return it.m.filter(m=>!m.h&&['must','nice'].includes(R.get(m))&&tf(it,m)>=.6).length},bad=()=>{const R=roles(it,g);return it.m.filter(m=>!m.h&&R.get(m)=='skip').length};
+    if(it.r<2){const e0=P.reg?null:pickEss({...it,m:[]},g);if(it.r==0||(it.m.length>1&&!it.m.some(m=>['must','nice'].includes(roles(it,g).get(m))))){const S=starts(it.b,it.il,g,P);if(S.L.length){it=JSON.parse(JSON.stringify(S.L[Math.floor(Math.random()*S.L.length)]));u.base=(u.base||0)+S.n;c+=RATE.ex*S.n;pay('trans',1,S.n);pay('aug',1,S.n*S.a)}else it=B.use(it,'trans',1).it}
+      const e=P.reg?null:pickEss(it,g)||e0;if(e&&!B.whyEss(it,e.e,new Set())){it=B.use(it,'ess',0,new Set(),e.e).it;payE(e.e)}else{it=B.use(it,'regal',1).it;pay('regal',1)}
+      if(P.k2&&good()<P.k2)return end()}
+    let bn=it.m.some(m=>m.d);while(n++<7){const s=nextSide(it,g);if(!s)break;if(P.b&&it0.r<2&&bad()>=P.b)return end();const same=B.lim(it)[s.t]-it.m.filter(m=>B.ty(m)==s.t).length;
       if(!bn&&!s.om&&same==1&&X.pools[X.bases[it.b].p].v.length&&!B.why(it,'bone',0,new Set())){bn=true;it=settle(B.use(it,'bone',0,new Set()).it,g,mode);pay(boneKey(it.b));continue}
       const o=s.om&&s.n?[s.t?'oDexEx':'oSinEx']:[];if(B.why(it,'exalt',1,new Set(o)))break;it=B.use(it,'exalt',1,new Set(o)).it;pay('exalt',1);o.forEach(x=>pay(x))}
-    return{it,c,u}}
+    if(mode!='wear'&&MARTIAL.includes(X.bases[it.b].t)){const w=battle(it,g,mode);if(w&&w.gain>0){it=B.use(it,'ess',0,new Set(w.om),w.e).it;payE(w.e);pay('oDexCr')}}
+    /* a forgemark at the end, if the item is worth it */
+    if(P.mk&&mode!='wear'){const R=roles(it,g),L=it.m.map((m,i)=>i).filter(i=>R.get(it.m[i])=='skip'&&canMark(it.m[i])),x=grades(it)[0];if(L.length&&x!=null&&price(it,g)*.12>PRICE[markKey(it.b)][x]*L.length){it=B.use(it,'mark',x,new Set(),null,L).it;pay(markKey(it.b),x,L.length)}}
+    return end()}
   const q=(a,p)=>a.length?a.slice().sort((x,y)=>x-y)[Math.min(a.length-1,Math.floor(a.length*p))]:0;
   /* ---- the plan: ordered steps, each with cost, odds and what to do on a miss ---- */
   const cl=x=>JSON.parse(JSON.stringify(x));
@@ -129,10 +166,10 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
   function plan(it0,g,mode,best){
     const S=[],v=cl(it0);if(v.hid)return S;v.m=v.m.filter(m=>!m.h);const R=roles(it0,g),bad=it0.m.filter(m=>!m.h&&!m.f&&R.get(m)=='skip'),put=(fs,t,x)=>{const m=mid(v,fs,t);if(m)v.m.push({...m,...x})};
     if(it0.r==1&&it0.m.length&&!it0.m.some(m=>['must','nice'].includes(R.get(m)))&&(it0.m.length>1)){S.push({k:'over',c:0,act:{op:'fresh'}});v.r=0;v.m=[]}
-    if(v.r==0){const e=pickEss({...v,m:[]},g),w=firstWant(v,g,e);let ok=0,c=0;const N=400;for(let k=0;k<N;k++){const r=rollFirst(v.b,v.il,w,e&&e.f);c+=r.c;ok+=r.ok}const p=Math.max(ok/N,.002);S.push({k:'first',want:w,avoid:e&&e.f,p,n:1/p,c:c/N/p,each:c/N,act:{op:'roll',want:w,avoid:e&&e.f}});v.r=1;put(w)}
+    if(v.r==0){const P=polOf(v.b,g),T=starts(v.b,v.il,g,P);S.push({k:'first',P,want:T.want,avoid:T.avoid,p:T.p,n:T.n,c:T.each*T.n,each:T.each,act:{op:'roll',want:T.want,avoid:T.avoid,P}});v.r=1;if(T.L.length)v.m=cl(T.L[0].m);else put(T.want)}
     else if(v.r==1&&v.m.length<2){const t=B.open(v)[0],ms=missing(v,g),e=pickEss(v,g),w=[...new Set([...ms.must,...ms.nice].flatMap(x=>onSide(v.b,x.f,t)))].filter(f=>!e||f!=e.f),p=sumO(B.odds(v,[t],MINL.aug[1]),t,w),has=v.m.some(m=>['must','nice'].includes(R.get(m)));if(!has||p>=.35){S.push({k:'aug',t,want:w,p,c:PRICE.aug[1],act:{op:'aug',g:1},has});put(w,t)}}
-    if(v.r==1){const e=pickEss(v,g);if(e){S.push({k:'ess',ess:e.e,id:e.id,p:1,c:e.e.p,act:{op:'ess',ess:e.e}});v.m.push({i:e.id,v:rng(M[e.id][4]).map(x=>x[0]),c:1})}
-      else{const ms=missing(v,g),w=[...new Set([...ms.must,...ms.nice].flatMap(x=>x.f))],o=B.odds(v,B.open(v),MINL.regal[1]);S.push({k:'regal',want:w,p:sumO(o,0,w)+sumO(o,1,w),c:PRICE.regal[1],act:{op:'regal',g:1}});put(w)}v.r=2}
+    if(v.r==1){const e=polOf(v.b,g).reg?null:pickEss(v,g);if(e){S.push({k:'ess',ess:e.e,id:e.id,p:1,c:e.e.p,act:{op:'ess',ess:e.e}});v.m.push({i:e.id,v:rng(M[e.id][4]).map(x=>x[0]),c:1})}
+      else{const ms=missing(v,g),w=[...new Set([...ms.must,...ms.nice].flatMap(x=>x.f))],o=B.odds(v,B.open(v),MINL.regal[1]);S.push({k:'regal',reg:polOf(v.b,g).reg,want:w,p:sumO(o,0,w)+sumO(o,1,w),c:PRICE.regal[1],act:{op:'regal',g:1}});put(w)}v.r=2}
     /* fill the open slots, must-haves first */
     let bn=v.m.some(m=>m.d),n=0;while(n++<6){const s=nextSide(v,g);if(!s||!s.n)break;const w=s.must,rest=[...new Set([...s.must,...s.nice])],same=B.lim(v)[s.t]-v.m.filter(m=>B.ty(m)==s.t).length,po=sumO(B.odds(v,[s.t],MINL.exalt[1]),s.t,w),pa=sumO(B.odds(v,[s.t],MINL.exalt[1]),s.t,rest);
       if(!bn&&!s.om&&same==1&&X.pools[X.bases[v.b].p].v.length){bn=true;S.push(boneStep(v,s));put(w,s.t,{d:1});continue}
@@ -140,6 +177,8 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
     const lm=B.lim(v),op=lm[0]+lm[1]-v.m.length;if(op>0&&v.r==2){const last=!bn&&X.pools[X.bases[v.b].p].v.length>0,k=last?op-1:op;
       if(k>0){const ms=missing(v,g),w=[...new Set(ms.nice.flatMap(x=>x.f))],o=B.odds(v,B.open(v),MINL.exalt[1]);S.push({k:'fill',n:k,sides:B.open(v),want:w,p:sumO(o,0,w)+sumO(o,1,w),c:k*PRICE.exalt[1],act:{op:'exalt',g:1}});for(let j=0;j<k;j++){const y=nextSide(v,g);if(y){const m0=v.m.length;put(y.nice.length?y.nice:Object.keys(poolFam(v.b)).filter(f=>poolFam(v.b)[f][0].has(y.t)&&!v.m.some(m=>grp(m)==f)),y.t);if(v.m.length==m0)break}}}
       if(last){const y=nextSide(v,g);if(y)S.push(boneStep(v,y))}}
+    /* weapons: finish with + Attack Skills */
+    if(mode!='wear'&&!it0.cor&&MARTIAL.includes(X.bases[v.b].t)&&!(it0.r==2&&!B.open(it0).length)){const w=battle(v,g,mode);if(w&&w.gain>0){S.push({k:'bat',w,ess:w.e,id:w.id,p:w.up,c:w.c});const y=w.l.reduce((a,x)=>tf(v,x)<tf(v,a)?x:a);v.m=[...v.m.filter(x=>x!=y),{i:w.id,v:[],c:1}]}}
     /* swap a bad mod once the item is full */
     if(it0.r==2&&bad.length&&!it0.cor){const full=!B.open(it0).length;S.push({k:'fix',bad,mv:full?best:null,full,act:full&&best?{op:best.op,g:best.g,om:best.om,ess:best.ess,tg:best.tg}:null,c:best?best.c:0,p:best?best.up:0});
       /* with open slots, the forgemark waits until the item is full */
@@ -203,12 +242,12 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
     const A={rate:rate(it,g),price:price(it,g),roles:roles(it,g),wear:mode=='wear'?ctx.wear(it):null,plan:[]};A.full=it.r==2&&!B.open(it).length&&!it.hid;A.miss=missing(it,g);
     if(it.cor){A.v='cor';return A}if(it.hid){A.v='hid';return A}
     const F=[];if(!A.full)for(let k=0;k<N;k++){const f=finish(it,g,mode),w=mode=='wear'?ctx.wear(f.it):null;F.push({p:price(f.it,g),c:f.c,ok:w&&!w.cant&&!w.sp&&w.score>=3})}
-    const cp=q(F.map(x=>x.p),.95);if(F.length)A.fin={p:F.filter(f=>f.ok).length/N,cost:q(F.map(f=>f.c),.5),mid:q(F.map(f=>f.p),.5),top:q(F.map(f=>f.p),.9),win:F.filter(f=>f.p*SALE>A.price*SALE+f.c).length/N,ev:F.reduce((a,f)=>a+Math.min(f.p,cp)*SALE-f.c,0)/N-A.price*SALE};
+    const cp=q(F.map(x=>x.p),.95);if(F.length)A.fin={p:F.filter(f=>f.ok).length/N,cost:q(F.map(f=>f.c),.5),mid:q(F.map(f=>f.p),.5),top:q(F.map(f=>f.p),.9),win:F.filter(f=>f.p*SALE>A.price*SALE+f.c).length/N,div:F.filter(f=>f.p>=RATE.div).length/N,ev:F.reduce((a,f)=>a+Math.min(f.p,cp,10*RATE.div)*SALE-f.c,0)/N-A.price*SALE};
     /* an unfinished item with good mods is worth part of what a crafter can still make from it */
     if(A.fin)A.asis=Math.max(A.price,(A.fin.ev+A.price*SALE)*.5);
     /* for a full item: is any swap worth it? */
     let best=null;if(A.full){const cand=[],add=(op,g0,om=[],ess)=>{if(ess?B.whyEss(it,ess,new Set(om)):B.why(it,op,g0,new Set(om)))return;cand.push({op,g:g0,om,ess,c:(ess?ess.p:PRICE[op][g0]??PRICE[op][0])+om.reduce((a,o)=>a+PRICE[o][0],0)})};
-      for(const x of[1,2])for(const o of[[],['oWhit'],['oSinEr'],['oDexEr']])add('chaos',x,o);for(const e of X.ess)if(e.k&&e.m[X.bases[it.b].p]!=null){const f=M[e.m[X.bases[it.b].p]][1];if(g.must.some(x=>x[1].includes(f))||g.nice.some(x=>x[1].includes(f)))for(const o of[[],['oSinCr'],['oDexCr']])add('ess',0,o,e)}
+      for(const x of[1,2])for(const o of[[],['oWhit'],['oSinEr'],['oDexEr']])add('chaos',x,o);for(const e of X.ess)if(e.k&&e.m[X.bases[it.b].p]!=null){const f=M[e.m[X.bases[it.b].p]][1];if(f==ATLV||g.must.some(x=>x[1].includes(f))||g.nice.some(x=>x[1].includes(f)))for(const o of[[],['oSinCr'],['oDexCr']])add('ess',0,o,e)}
       const now=obj(it,g,mode),r0=score(it,g),VL=mode=='wear'?null:valOf(it,g,mode);for(const a of cand){let up=0,dn=0,s=0,pr=0;const n=30;for(let k=0;k<n;k++){const y=settle(B.use(it,a.op,a.g||0,new Set(a.om),a.ess).it,g,mode),d=mode=='wear'?obj(y,g,mode)-now:(score(y,g)-r0)*40;s+=d;up+=d>.8;dn+=d<-.8;pr+=VL?VL(y):0}a.up=up/n;a.dn=dn/n;a.pr=(pr/n-A.price)*SALE-a.c;a.v=mode=='wear'?s/n-Math.log1p(a.c)*.5:a.pr}
       if(grades(it).length&&it.r==2){const R=A.roles,bad=it.m.map((m,i)=>i).filter(i=>R.get(it.m[i])=='skip'&&canMark(it.m[i])),w=bad.length?bestMark(it,g,mode,bad):null;if(w){cand.push(w);A.mk=w}}
       cand.sort((a,b)=>b.v-a.v);if(cand[0]&&cand[0].v>(mode=='wear'?.05:0)&&cand[0].up>cand[0].dn*.5)best=cand[0]}
@@ -219,4 +258,4 @@ function Advisor(X,B,ctx){ // ctx: {item(it)->checker item, wear(it)->{score,can
     if(mode=='wear'){const up=!A.wear.cant&&!A.wear.sp&&A.wear.score>=3;A.v=up?(A.full?'done':'upgo'):A.full?(best?'risk':'stop'):f.p>=.25?'go':f.p>=.06?'risk':it.r==0?'bad':it.r==1?'over':'stop'}
     else A.v=A.full?(best?'risk':A.price>=1?'sellnow':'junk'):it.r==1&&A.plan[0]?.k=='over'?'over':f.win>=.35&&f.ev>0?'go':f.win>=.12||f.ev>0?'risk':A.price>=1?'sellnow':it.r==0?'bad':it.r==1?'over':'junk';
     return A}
-  return{ways,worst,luck,markKey,grades,addable,boneKey,pickEss,pscore,read,rate,price,price1,advise,plan,rank,tf,roles,goals,bestGoal,missing,score,poolFam,cap,dpsOf,bone,extras,restore,N0,special,finish}}
+  return{battle,POL,polOf,rollOne,starts,nextSide,ways,worst,luck,markKey,grades,addable,boneKey,pickEss,pscore,read,rate,price,price1,advise,plan,rank,tf,roles,goals,bestGoal,missing,score,poolFam,cap,dpsOf,bone,extras,restore,N0,special,finish}}

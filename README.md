@@ -18,15 +18,16 @@ The page detects the item by itself. You get:
 - a list of what you can still add, with the chance and the effect
 - numbered crafting steps with cost, odds and what to do if one misses
 - ways to reroll a bad mod or a low number: Forgemarks, Chaos Orbs, omens, essences and Divine Orbs, with the chance and cost of each
-- a ranked list of what is worth crafting for profit
+- a list of mods that sell for divines, and a ranked list of what is worth crafting
 - currency prices, updated about once an hour
 
 ## Good to know
 
-- **Item prices are guesses.** They come from about 70 searches on the trade site on December 29, 2026. Tools may not read item listings automatically, so check the live listings before you sell.
+- **Item prices are guesses.** They come from about 140 searches on the trade site on December 29 and 30, 2026. Single items can still be off by 2 times or more. Tools may not read item listings automatically, so check the live listings before you sell.
 - **Crafting odds are estimates.** The game hides the real ones.
 - Flasks, charms, waystones, tablets and gems are detected but not rated.
 - Nothing you paste leaves your browser.
+- Other tools can open an item here with a link: the page address, then `#item=` and the item text (URL-encoded).
 
 ## Where the prices come from
 

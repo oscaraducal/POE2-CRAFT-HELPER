@@ -133,6 +133,7 @@ function itemStats(it,opt={}){
   const s=zero(); if(!it) return s;
   const l=local0(); let q=it.q,rune=0;
   if(opt.finish&&(it.isA||it.isW)){if(!it.corrupted)q=Math.max(q,20);const max=Math.max(it.sockets,it.corrupted?0:it.cls=='Body Armours'?2:1);if(!it.runes)rune=18*max}
+  if(opt.q20&&!it.corrupted)q=Math.max(q,20); // the trade site compares items at 20% quality
   it.mods.forEach((m,i)=>{ if(i===opt.skip)return; const T=m.text;
     if(m.local){for(const [r,f] of (it.isW?LOCAL_W:LOCAL_A)){const k=T.match(r);if(k){f(l,k);return}}}
     for(const [r,f] of RULES){const k=T.match(r);if(k){f(s,k);return}} });

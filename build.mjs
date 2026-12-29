@@ -22,6 +22,7 @@ const parts = {
   '/*CRAFT*/': asString(data('items.json')),
   '/*RANK*/': data('practice-crafts.json'),
   '/*CNAME*/': data('currency-names.json'),
+  '/*SELLS*/': data('live-listings.json'),
   '/*CRAFTUI*/': read('ui.js'),
 };
 

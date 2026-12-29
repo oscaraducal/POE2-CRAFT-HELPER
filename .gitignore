@@ -1,0 +1,4 @@
+.price-cache/
+public/index.html
+public/prices-live.js
+node_modules/

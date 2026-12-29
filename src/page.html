@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PoE2 Craft Helper</title>
+<meta name="description" content="Paste any Path of Exile 2 item and see what it could sell for, which mods to keep, and what to add next. Free, with currency prices updated every hour.">
+<meta property="og:title" content="PoE2 Craft Helper"><meta property="og:description" content="Paste any Path of Exile 2 item and see what it could sell for, which mods to keep, and what to add next. Free, with currency prices updated every hour."><meta property="og:type" content="website"><meta property="og:url" content="https://oscaraducal.github.io/POE2-CRAFT-HELPER/"><meta property="og:image" content="https://oscaraducal.github.io/POE2-CRAFT-HELPER/preview.png"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0d0a07">
+<link rel="canonical" href="https://oscaraducal.github.io/POE2-CRAFT-HELPER/"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23d9b05e'/%3E%3Cpath d='M20 9v22M9 20h22' stroke='%2319130d' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>/*FONTS*/</style>
+<style>
+/* Plan: dark fantasy workshop. Umber stone, aged brass frames, item windows with rarity-coloured name plates. One palette for both themes. */
+:root{color-scheme:dark;--bg:#19130d;--deep:#0d0a07;--lift:#241b12;--line:#54401f;--brass:#a07c41;--ink:#ebdfc3;--dim:#b3a17d;--hot:#d9b05e;--bone:#0b0906;--bink:#ebdfc3;--bdim:#a8976f;--up:#7fd3c4;--dn:#ff8f63;--upd:#7fd3c4;--dnd:#ff9d73;--r0:#dcd9d0;--r1:#9d9dff;--r2:#f7e86f;--craft:#a9dcf5;--frac:#cdb36b;--des:#c79bd9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",Candara,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Alegreya SC",Georgia,serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance;color:#f1dcab}
+.frame{border:1px solid var(--brass);box-shadow:inset 0 0 0 3px var(--deep),inset 0 0 0 4px var(--line)}
+h2{font-size:clamp(28px,4vw,38px)}p{margin:0}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+button,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:4px;background:none;cursor:pointer;text-align:start}
+button:hover{border-color:var(--hot)}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.main{background:var(--hot);border-color:var(--hot);color:var(--deep);font-weight:700}.main:hover{background:#f0cb7c}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dim{color:var(--dim)}[hidden]{display:none!important}
+select,input[type=number]{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:4px;max-width:100%}
+.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.views{background:var(--deep);border-bottom:1px solid var(--brass)}.views .in{display:flex;flex-wrap:wrap;gap:0 4px;padding:0 max(5vw,16px);max-width:none;align-items:center}
+.views button{border:0;border-radius:0;font:700 19px "Alegreya SC",Georgia,serif;color:var(--dim);padding:14px 14px;border-bottom:3px solid transparent}.views [aria-current=page]{color:#f1dcab;border-color:var(--hot)}
+.views .pill{margin-left:auto;font:500 15px "Alegreya Sans",sans-serif;display:flex;gap:8px;align-items:center;padding:8px 10px;border:0}.pill i{width:9px;height:9px;border-radius:50%;background:#8a7a58}.pill.live{color:var(--up)}.pill.live i{background:var(--up)}
+@media(max-width:560px){.views button{font-size:17px;padding:11px 8px}.views .pill{margin-left:0}}
+/* shared bits from the item windows */
+.top{padding-bottom:clamp(24px,4vw,48px)}.top h1{font-size:clamp(32px,5vw,46px)}.head{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;margin-bottom:18px}
+textarea{width:100%;min-height:150px;resize:vertical;padding:14px;background:var(--deep);border:1px solid var(--line);border-radius:4px;font-size:16px;line-height:1.4}
+kbd{font:inherit;font-weight:700;border:1px solid var(--line);border-radius:3px;padding:0 6px;background:var(--deep)}
+.up2{color:var(--up)}.dn2{color:var(--dn)}.neg2{color:var(--dn)}
+.verd{font:700 clamp(30px,4vw,44px)/1.04 "Alegreya SC",Georgia,serif;text-wrap:balance}.verd.up{color:var(--up)}.verd.dn{color:var(--dn)}
+.seg{display:flex;flex-wrap:wrap}.seg button{white-space:nowrap;flex:none;border-radius:0;margin-left:-1px;text-align:center;padding:6px 12px}.seg button:first-child{border-radius:4px 0 0 4px;margin:0}.seg button:last-child{border-radius:0 4px 4px 0}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink);font-weight:700}
+a.tl{color:var(--hot);font-weight:700}
+</style>
+<nav class="views" aria-label="Views"><div class="in"><button data-v="crafting">Paste an item</button><button data-v="best">What to craft</button><button data-v="prices">Currency prices</button><button class="pill" id="pill" aria-label="Open currency prices"></button></div></nav>
+<main id="v-crafting">
+<style>
+#cpaste{min-height:128px;margin-top:10px}.top .no2{color:var(--dn);margin-top:8px}.ex{align-items:center;margin-top:12px;gap:8px 10px}.ex button{min-height:38px;padding:5px 12px}
+#pickbox{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}#pickbox summary{cursor:pointer;color:var(--hot);font-weight:700}#pickbox>div{padding-top:16px}
+.empty #desk,.empty .rec,.empty #goalb,.empty details.box{display:none}
+.what{line-height:1.25}.what>span{display:block;color:var(--dim);font-size:15.5px}.what b{font:700 clamp(24px,3vw,31px)/1.1 "Alegreya SC",Georgia,serif;color:#f1dcab}.what em{font-style:normal;color:var(--dim)}
+.ocard{margin-top:16px;border:1px solid var(--brass);background:var(--deep);border-radius:4px;padding:16px 18px;display:grid;gap:8px;max-width:75ch}.ocard p+p b{color:var(--hot)}
+.det{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between;padding-bottom:18px;margin-bottom:24px;border-bottom:1px solid var(--line)}.det .seg button{flex:none;padding:6px 14px}.what em{display:block;font-size:17px;margin-top:2px}.det label{display:flex;gap:8px;align-items:center;color:var(--dim)}
+.add h3{font-size:25px}.add ul{list-style:none;margin:10px 0 0;padding:0}.add li{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:9px 0;border-top:1px solid #33271a;line-height:1.3}.add li>svg,.add li>img{width:38px;height:38px}.add li b{font-weight:700}.add small{display:block;color:var(--dim);font-size:15px;margin-top:2px}.add li>span{text-align:end;max-width:15em}
+@media(max-width:560px){.add li{grid-template-columns:36px minmax(0,1fr)}.add li>span{grid-column:2;text-align:start}}
+#cls{display:grid;gap:8px}#cls>div{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:4px 10px;align-items:start}#cls>div>span{color:var(--dim);padding-top:7px;font-size:16px}#cls .row,#subs{gap:6px}#cls button,#subs button{min-height:38px;padding:5px 12px}@media(max-width:560px){#cls>div{grid-template-columns:minmax(0,1fr)}#cls>div>span{padding:0}#cls button,#subs button{min-height:44px}}
+#cls [aria-pressed=true],#subs [aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink);font-weight:700}#subs{margin-top:14px}
+#bases{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:8px;margin:14px 0 10px}@media(max-width:560px){#bases{max-height:330px;overflow:auto;padding:2px;grid-template-columns:repeat(2,minmax(0,1fr))}}#bases button{background:var(--deep);padding:9px 12px;line-height:1.25;display:flex;flex-direction:column}#bases b{font:700 18px "Alegreya SC",Georgia,serif;color:#f1dcab}#bases em{font-style:normal;color:var(--hot);font-size:15px}#bases small{color:var(--dim);font-size:14px}#bases [aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot);background:#2a1f10}
+.pick{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}.pick label{display:flex;gap:8px;align-items:center;color:var(--dim)}.pick input{width:5.2em}
+</style>
+<header class="band top"><div class="in">
+ <div class="head"><h1>Paste any item</h1><p class="dim">The page works out what it is, what it could sell for, and what you can still add.</p></div>
+ <label for="cpaste">Hover the item in game and press <kbd>Ctrl</kbd> + <kbd>C</kbd>. Then press <kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere on this page.</label><textarea id="cpaste" spellcheck="false" autocomplete="off" placeholder="Item Class: Bows&#10;Rarity: Magic&#10;…"></textarea><p id="cperr" class="no2" role="alert" hidden></p><div id="other" aria-live="polite"></div>
+ <div class="row ex"><span class="dim">Just looking? Try</span><button data-ex="bow">a magic bow</button><button data-ex="ring">a rare ring</button><button data-ex="boots">rare boots</button></div>
+ <details id="pickbox"><summary>No item yet? Start from a white base</summary><div><div id="cls"></div><div class="row" id="subs" role="group" aria-label="Defence type"></div><div id="bases" role="group" aria-label="Base items"></div><div class="pick"><span id="morew"><select id="more" aria-label="More bases"></select></span><label for="cil">Item level <input id="cil" type="number" min="1" max="100" inputmode="numeric"></label></div></div></details>
+</div></header>
+<style>
+.desk{background:var(--deep);border-block:1px solid var(--brass)}.bench{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);align-items:start}@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}}
+.tip{background:var(--deep);text-align:center;padding:5px;font:500 17px/1.35 "Alegreya SC",Georgia,serif;min-height:360px;display:flex;flex-direction:column}
+.plate{padding:10px 12px;border-bottom:1px solid;line-height:1.2;font-size:21px;font-weight:700}.plate span{display:block;font-size:18px;font-weight:500}
+.r0 .plate{color:var(--r0);background:#25231f;border-color:#6d6a62}.r1 .plate{color:var(--r1);background:#15173a;border-color:#4b4fa3}.r2 .plate{color:var(--r2);background:#2e270b;border-color:#8c7a2a}
+.props{padding:10px 12px 0;color:var(--dim)}.props b{color:var(--ink);font-weight:500}.tip hr{width:62%;border:0;border-top:1px solid var(--line);margin:9px auto}
+.imp{color:var(--r1);padding:0 12px}.tip ul{list-style:none;margin:0;padding:0 8px 8px}
+.tip li{padding:6px 8px;border-radius:3px;color:var(--r1)}.tip li small{display:block;font:400 14px/1.2 "Alegreya Sans",sans-serif;color:var(--dim)}.tip li em{display:block;font:400 15px/1.25 "Alegreya Sans",sans-serif;color:var(--dim)}
+.tip li em .good{color:var(--upd)}.tip li em .waste,.tip li em .neg{color:var(--dnd)}.tip .cr{color:var(--craft)}.tip .fr{color:var(--frac)}.tip .de{color:var(--des)}.tip .no{color:#7d6c4d;border:1px dashed #3a2d1a;margin:4px 0}.tip .new{background:#2a2113}
+.tip .hid{border:1px solid var(--des);color:var(--des);margin:6px 0}.hid button{display:block;width:100%;text-align:center;margin-top:6px;border-color:#6d5077;font-family:inherit;font-size:16px;color:var(--des)}.hid button:hover{border-color:var(--des)}
+.tip{background:var(--bone);min-height:0}.tip li small{margin-bottom:2px}
+.tag{font-style:normal;font-weight:700;white-space:nowrap;border-radius:3px;padding:0 6px;font-family:"Alegreya Sans",sans-serif;font-size:14px}.tag.k{background:#12433b;color:#a5ebdf}.tag.l{background:#4a390f;color:#f3d48a}.tag.f{background:#33291b;color:#cdbb95}.tag.x{background:#5a2413;color:#ffc2a6}
+.said{min-height:2.8em;margin:10px 0;line-height:1.35}#undo:disabled{opacity:.5;cursor:default}
+.adv{display:grid;gap:18px}.adv.busy{opacity:.6}.adhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start}.kp{color:var(--up);margin-top:6px}
+.dial{width:104px;height:104px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(var(--deep) 60%,#0000 61%),conic-gradient(var(--c) calc(var(--p)*1%),#33271a 0);line-height:1.05}.dial b{font:700 31px "Alegreya SC",Georgia,serif;color:#f1dcab}.dial span{font-size:15px;color:var(--dim)}
+.opts{display:flex;flex-wrap:wrap;gap:10px 22px}.opts:empty{display:none}.opts>div>span{display:block;font-size:15px;color:var(--dim);margin-bottom:4px}
+.pr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}.pr div{border-top:3px solid var(--brass);padding:8px 0;line-height:1.25}.pr b{display:block;font:700 23px "Alegreya SC",Georgia,serif;color:var(--hot)}.pr span{font-size:15px;color:var(--dim)}
+.cv{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}.cv b{font-size:21px}
+</style>
+<section class="band desk" id="desk"><div class="in"><div class="det" id="det"></div><div class="bench"><div><div class="tip frame" id="tip"></div><p class="said" id="said" aria-live="polite"></p><div class="row"><button id="undo">Undo</button><button id="fresh">New white base</button></div><p class="dim" id="spent" style="margin-top:10px"></p></div><section class="adv" id="adv" aria-live="polite"></section></div></div></section>
+<style>
+.rec{background:#3a140f}.rec .two{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(20px,4vw,56px);align-items:start}@media(max-width:860px){.rec .two{grid-template-columns:minmax(0,1fr)}}
+#shead p{margin-top:8px;color:#dcc6b0}.rules{list-style:none;margin:20px 0 0;padding:0;border-top:1px solid #6b2f24}.rules li{padding:9px 0;border-bottom:1px solid #6b2f24;line-height:1.35;color:#dcc6b0}.rules b{color:var(--hot)}
+.steps{margin:0;padding:0;list-style:none}.steps>li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:18px 0;border-top:1px solid #6b2f24}.steps>li:first-child{border:0;padding-top:0}
+.no1{width:42px;height:42px;border:1px solid var(--brass);border-radius:50%;display:grid;place-items:center;font:700 21px "Alegreya SC",Georgia,serif;color:var(--hot)}.now .no1{background:var(--hot);color:var(--deep)}
+.sb h3{font-size:23px;padding-right:0}.sb p{color:#dcc6b0;margin-top:4px}.ics{float:right;display:flex;gap:4px;margin:0 0 6px 12px}.ics svg{width:42px;height:42px}
+.sb dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px 24px;margin:12px 0 0;clear:both}.sb dt{font-size:15px;color:#c9a48f}.sb dd{margin:0;line-height:1.3}.cb{display:block;height:6px;background:#22100b;border-radius:3px;margin-top:5px}.cb i{display:block;height:100%;background:var(--hot);border-radius:3px}
+.sb .main{margin-top:14px}@media(max-width:480px){.steps>li{grid-template-columns:minmax(0,1fr);gap:8px}}
+</style>
+<section class="band rec"><div class="in two"><div id="shead"></div><ol class="steps" id="steps"></ol></div></section>
+<style>
+.gh{display:grid;gap:6px;max-width:70ch;margin-bottom:22px}.g3{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,4fr);gap:clamp(20px,3vw,44px)}@media(max-width:1000px){.g3{grid-template-columns:minmax(0,1fr)}}
+.g3 h3{font-size:25px}.g3 h4{margin:14px 0 4px;font-size:18px;line-height:1.25}.g3 ul{list-style:none;margin:0;padding:0}
+.mg{border:1px solid var(--line);border-radius:4px;background:var(--deep);padding:12px 14px;margin-top:12px}.mg h4{margin:0 0 6px;display:flex;gap:8px;align-items:center}.mg.ok{border-color:#2f7a6c}.ck{flex:none;width:22px;height:22px;border:2px solid var(--brass);border-radius:4px;display:grid;place-items:center;font-style:normal;font-size:15px;line-height:1}.ok .ck{background:var(--up);border-color:var(--up);color:#06231e}
+.mg li,.nl li{padding:6px 0;border-top:1px solid #33271a;line-height:1.3}.mg small,.nl small{display:block;color:var(--dim);font-size:14.5px}.mg li.on span,.nl li.on span{color:#a5ebdf}.nl{margin-top:10px!important}.nl li:first-child{border:0}
+.ch{display:flex;flex-wrap:wrap;gap:6px}.ch li{border:1px solid #3a2d1a;border-radius:3px;padding:2px 8px;font-size:15px;color:var(--dim)}.ch .bad{border-color:var(--dn);color:var(--dn)}
+</style>
+<section class="band" id="goalb"><div class="in" id="goal"></div></section>
+<style>
+.stash{background:var(--deep);padding:18px}.stash h3{font-size:20px;margin:16px 0 8px}.stash h3:first-child{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.orb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;text-align:center;font-size:14px;line-height:1.15;background:#17110b;border-color:#3a2d1a;justify-content:flex-start;color:var(--ink)}.orb svg{width:44px;height:44px}
+.orb.off{color:#8d7d5f}.orb.off svg{opacity:.35;filter:grayscale(.7)}.orb.on{border-color:var(--hot);background:#3a2a10;box-shadow:0 0 0 1px var(--hot)}.orb.hint{border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}
+.info{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;min-height:7.6em}.info b{font:700 19px "Alegreya SC",Georgia,serif;color:#f1dcab}.info .no2{color:var(--dn)}
+.stash{padding:0}.orb small{color:var(--dim);font-size:13.5px}
+details.box{border-top:1px solid var(--brass);background:var(--deep)}details.box>summary{cursor:pointer;font:700 clamp(22px,3vw,28px) "Alegreya SC",Georgia,serif;color:#f1dcab;padding:20px max(5vw,16px)}details.box>summary span{font:400 17px "Alegreya Sans",sans-serif;color:var(--dim);display:block}details.box>.band{padding-top:4px}
+</style>
+<details class="box" id="stash"><summary>Practice with any currency<span>Try orbs, omens, essences and bones on the item above without spending anything.</span></summary><div class="band"><div class="in stash">
+   <h3>Orbs</h3><div class="seg" role="group" aria-label="Orb grade" style="margin-bottom:8px"><button data-g="0">Normal</button><button data-g="1">Greater</button><button data-g="2">Perfect</button></div>
+   <div class="grid" id="orbs"></div><h3>Omens</h3><div class="grid" id="omens"></div><h3>Essences and alloys</h3><div class="grid" id="esss"></div>
+   <div class="info" id="info" aria-live="polite"></div></div></div></details>
+<style>
+.pool{background:var(--deep)}.pool .two{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,48px)}@media(max-width:900px){.pool .two{grid-template-columns:minmax(0,1fr)}}
+.pool table{width:100%;border-collapse:collapse}.pool th{font-weight:400;color:var(--dim);text-align:start;padding:6px 0;font-size:15px}.pool td{border-top:1px solid #33271a;padding:7px 0;line-height:1.3;vertical-align:top}.pool td+td,.pool th+th{text-align:end;padding-left:12px;white-space:nowrap}.pool h3{font-size:23px;margin:20px 0 4px}.pool tr.used{color:#8d7d5f}.pool td small{display:block;color:var(--dim);font-size:14px}
+</style>
+<details class="box" id="poolbox"><summary>Every mod it can still roll<span>All prefixes and suffixes for this base, with the chance to hit them.</span></summary><div class="band pool"><div class="in"><p class="dim" id="pnote"></p><div class="two" id="pool"></div></div></div></details>
+<style>
+.lad{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1.3fr);gap:14px;align-items:center;margin:22px 0 28px}@media(max-width:820px){.lad{grid-template-columns:minmax(0,1fr)}.lad .ar{justify-self:center}}
+.lad .tip{min-height:0}.lad .plate{font-size:20px;border:0}.lad p{padding:10px 12px;font:400 16px/1.4 "Alegreya Sans",sans-serif;color:var(--dim)}.ar{text-align:center;font-weight:700;color:var(--hot);line-height:1.25}.ar::after{content:"→";display:block;font-size:26px}@media(max-width:820px){.ar::after{content:"↓"}}
+.know{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px 36px}.know h3{font-size:21px;margin-bottom:4px}
+</style>
+<section class="band"><div class="in"><h2>How an item grows</h2>
+ <div class="lad"><div class="tip frame r0"><div class="plate">Normal</div><p>White item. No mods yet.</p></div><div class="ar">Transmutation</div><div class="tip frame r1"><div class="plate">Magic</div><p>Up to 1 prefix and 1 suffix. Augmentation adds the second one.</p></div><div class="ar">Regal, or a<br>Greater Essence</div><div class="tip frame r2"><div class="plate">Rare</div><p>Up to 3 prefixes and 3 suffixes. Exalted Orbs fill the empty slots, Chaos Orbs swap one, Annulment removes one.</p></div></div>
+ <div class="know">
+  <div><h3>Prefix or suffix</h3><p>Damage and Energy Shield are mostly prefixes. Resistances, crit and speed are suffixes. In omen names, Sinistral means prefix and Dextral means suffix.</p></div>
+  <div><h3>Item level sets the ceiling</h3><p>A mod can only appear if the item level is at least the level of that mod. Use item level 82 bases to unlock everything.</p></div>
+  <div><h3>Greater and Perfect orbs</h3><p>They do the same job but skip weak mods: level 44+ or 70+ for Transmutation and Augmentation, 35+ or 50+ for Regal, Exalted and Chaos.</p></div>
+  <div><h3>One crafted, one desecrated</h3><p>An item holds only one mod from an essence or alloy, and only one from a bone. Choose that crafted mod carefully.</p></div>
+  <div><h3>No way back</h3><p>Rarity only goes up. If a cheap first step misses, take a new white base instead of trying to rescue the item.</p></div>
+  <div><h3>Corrupt last</h3><p>A Vaal Orb stops nearly all further crafting, so finish quality, sockets and mods first.</p></div>
+ </div></div></section>
+
+</main>
+<main id="v-best" hidden>
+<style>
+.rk{width:100%;border-collapse:collapse;margin-top:20px}.rk th{text-align:start;font-weight:400;color:var(--dim);padding:6px 14px 6px 0;font-size:15.5px}.rk td{border-top:1px solid #4a3a20;padding:10px 14px 10px 0;line-height:1.3}.rk td:first-child b{font:700 19px "Alegreya SC",Georgia,serif;color:#f1dcab}.rk small{display:block;color:var(--dim)}.rk td.n{font-size:18px}.rk .lo td:first-child b{color:#bba980}.rk td:last-child{text-align:end;padding-right:0}
+@media(max-width:820px){.rk thead{display:none}.rk tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--brass);padding:14px 0}.rk td{border:0;padding:3px 10px 3px 0}.rk td:first-child,.rk td:last-child{grid-column:1/-1;text-align:start}.rk td[data-l]::before{content:attr(data-l);display:block;color:var(--dim);font-size:14.5px;font-weight:400}}
+</style>
+<section class="band top"><div class="in"><h1>What to craft for profit</h1><p style="max-width:72ch;margin-top:10px">I ran 1,500 practice crafts of each kind, all the way from a white base, and priced them with the current orb prices. <span id="rnote"></span></p>
+<table class="rk"><thead><tr><th>Item</th><th>Cost per try</th><th>Typical price</th><th>Lucky, 1 in 10</th><th>Makes a profit</th><th>Average result</th><th></th></tr></thead><tbody id="rank"></tbody></table><button id="rall" style="margin-top:18px"></button>
+<p class="dim" style="max-width:75ch;margin-top:22px">Most tries lose their orbs, and a few good ones pay for the rest, so plan for at least 10 tries. The average leaves out the luckiest 5%, and counts a sale at 70% of the listing price, because listings often sit unsold. White bases are counted at 1 exalted each. Sale prices are guesses based on trade listings from Dec 29, so check live listings before you make a lot of one item.</p></div></section>
+</main>
+<main id="v-prices" hidden>
+<style>
+.px{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:28px clamp(24px,4vw,56px);margin-top:26px}.px h3{font-size:24px;margin-bottom:6px}.px table{width:100%;border-collapse:collapse}.px td{border-top:1px solid #4a3a20;padding:7px 0;line-height:1.3}.px td+td{text-align:end;padding-left:12px;white-space:nowrap}.px small{display:block;color:var(--dim)}.px .ic{width:42px;padding:3px 0}.px td.ic+td{text-align:start;white-space:normal;padding-left:0}.px .ic svg,.px .ic img{width:30px;height:30px;display:block}img.ui{object-fit:contain}.orb img.ui,.ics img.ui{width:42px;height:42px}#pxhead p{max-width:75ch;margin-top:10px}
+</style>
+<section class="band top"><div class="in"><div id="pxhead"></div><div class="px" id="pxl"></div></div></section>
+</main>
+<style>.foot{background:var(--deep);color:var(--dim)}.foot p{max-width:78ch;margin-bottom:10px}</style>
+<footer class="band foot"><div class="in">
+ <p><b>Odds.</b> The game hides its real mod odds. This page assumes the best tiers are rarer, and skill levels much rarer. I checked that against the market with 10 weapon types: on average, crafting a good weapon cost about the same as buying one (1.03 times the price). Single types were further off, from 0.3 to 4.4 times.</p>
+ <p><b>Item prices.</b> They are guesses from about 70 searches on the official trade site on Dec 29, 2026, using the 10 cheapest instant-buy listings each time. Trade rules don’t allow a tool like this to read item listings by itself, so use the listing link before you sell.</p>
+ <p><b>Ratings and goals.</b> They reflect my own view of what buyers want. Not simulated: Vaal Orbs, reforging, Forgemarks, catalysts, and the Homogenising and Coronation omens. Flasks and charms are detected but not rated.</p>
+ <p>Free and open. Found a mistake, or want something added? <a href="https://github.com/oscaraducal/POE2-CRAFT-HELPER/issues" style="color:var(--hot)">Tell me on GitHub</a>.</p>
+ <p>This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p></div></footer>
+
+<script>
+/*ENGINE*/
+/*CRAFTENGINE*/
+/*PRICES*/
+/*GOALS*/
+/*ADVISE*/
+/*CONV*/
+</script>
+<script>
+{
+const D=/*DB*/;
+const XC=/*CRAFT*/,RANK=/*RANK*/,CNAME=/*CNAME*/;
+const DB={names:{},daggers:D.daggers};for(const k in D.groups)for(const n of D.groups[k])DB.names[n]=k;
+for(const b of XC.bases){DB.names[b.n]=XC.cls[b.t];if(b.w)DB.daggers[b.n]={f:b.w[0],aps:b.w[1],crit:b.w[2]}}
+const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PUBLIC=true,KEYS='poe2-craft-helper-1';
+let st={};const load=()=>{try{Object.assign(st,JSON.parse(localStorage.getItem(KEYS)||'{}'))}catch(e){}};
+let svT=0;const saveNow=()=>{clearTimeout(svT);svT=0;try{localStorage.setItem(KEYS,JSON.stringify(st))}catch(e){}},save=()=>{if(!svT)svT=setTimeout(saveNow,250)};addEventListener('pagehide',()=>svT&&saveNow());
+const gear={},nm=s=>s;
+/*CRAFTUI*/
+load();initCr();onPrices();{const v=location.hash.slice(1);show(VIEWS.includes(v)?v:st.view||'crafting',false);pullLive();setInterval(pullLive,300000)}
+}
+</script>
+</body></html>

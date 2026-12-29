@@ -1,0 +1,43 @@
+name: Update prices and site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7 * * * *' # every hour, after GGG closes the last one
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore the hours already downloaded
+        uses: actions/cache@v6
+        with:
+          path: .price-cache
+          key: prices-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: prices-
+      - name: Build the page
+        run: node build.mjs
+      - name: Get currency prices
+        run: node scripts/update-prices.mjs
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v5
